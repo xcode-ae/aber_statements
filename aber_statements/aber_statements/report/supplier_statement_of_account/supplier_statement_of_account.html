@@ -1,0 +1,88 @@
+{% set currency = currency or "AED" %}
+{% set supplier_name = frappe.db.get_value("Supplier", filters.party, "supplier_name") or filters.party %}
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; font-size: 9pt; color: #222; }
+.soa { padding: 18px; }
+.soa-top { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+.co-name { font-size: 11pt; font-weight: bold; }
+.soa-mid { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+.title-block { text-align: right; vertical-align: top; }
+.title-block h2 { font-size: 17pt; font-weight: bold; border-bottom: 2.5px solid #000; display: inline-block; padding-bottom: 2px; margin-bottom: 4px; }
+.summary-wrap { display: flex; justify-content: flex-end; margin-bottom: 18px; }
+.summary-table { width: 44%; border-collapse: collapse; border: 1px solid #bbb; }
+.summary-table thead th { background: #d9d9d9; padding: 5px 10px; font-weight: bold; font-size: 9.5pt; text-align: left; border-bottom: 1px solid #bbb; }
+.summary-table tbody td { padding: 5px 10px; border-bottom: 1px solid #e0e0e0; }
+.summary-table tbody td:last-child { text-align: right; }
+.summary-table .bal-row td { border-top: 1.5px solid #555; border-bottom: none; font-weight: bold; }
+.txn-table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+.txn-table thead th { background: #444; color: #fff; padding: 6px 8px; font-size: 9pt; font-weight: bold; text-align: left; }
+.txn-table thead th.r { text-align: right; }
+.txn-table tbody td { padding: 5px 8px; border-bottom: 1px solid #ddd; font-size: 9pt; vertical-align: top; }
+.txn-table tbody td.r { text-align: right; white-space: nowrap; }
+.txn-table .tot-row td { border-top: 1.5px solid #555; border-bottom: none; font-weight: bold; background: #f9f9f9; }
+@media print { .no-print { display: none; } }
+</style>
+<div class="soa">
+<table class="soa-top"><tr>
+  <td style="width:50%;"></td>
+  <td style="text-align:right; vertical-align:top;">
+    <div class="co-name">{{ filters.company }}</div>
+  </td>
+</tr></table>
+<table class="soa-mid"><tr>
+  <td style="vertical-align:top; width:50%;">
+    <div><strong>{{ _("To") }}</strong></div>
+    <div><strong>{{ supplier_name }}</strong></div>
+  </td>
+  <td class="title-block">
+    <h2>{{ _("Supplier Statement of Account") }}</h2>
+    <div style="font-size:9pt;">{{ frappe.format(filters.from_date, "Date") }}&nbsp;{{ _("To") }}&nbsp;{{ frappe.format(filters.to_date, "Date") }}</div>
+  </td>
+</tr></table>
+<div class="summary-wrap"><table class="summary-table">
+  <thead><tr><th colspan="2">{{ _("Account Summary") }}</th></tr></thead>
+  <tbody>
+    <tr><td>{{ _("Total Purchase Invoices") }}</td><td>{{ frappe.utils.fmt_money(total_invoiced, currency=currency) }}</td></tr>
+    <tr><td>{{ _("Total Amount Paid") }}</td><td>{{ frappe.utils.fmt_money(total_paid, currency=currency) }}</td></tr>
+    <tr class="bal-row"><td>{{ _("Outstanding") }}</td><td>{{ frappe.utils.fmt_money(outstanding, currency=currency) }}</td></tr>
+  </tbody>
+</table></div>
+{% set ns = namespace(total_debit=0, total_credit=0, final_balance=0) %}
+{% for row in data %}
+  {% set ns.total_debit = ns.total_debit + (row.debit or 0) %}
+  {% set ns.total_credit = ns.total_credit + (row.credit or 0) %}
+  {% set ns.final_balance = row.balance or 0 %}
+{% endfor %}
+
+<table class="txn-table">
+  <thead><tr>
+    <th style="width:9%;">{{ _("Date") }}</th>
+    <th style="width:15%;">{{ _("Reference") }}</th>
+    <th style="width:13%;">{{ _("Type") }}</th>
+    <th style="width:30%;">{{ _("Details") }}</th>
+    <th class="r" style="width:11%;">{{ _("Debit") }} {{ currency }}</th>
+    <th class="r" style="width:11%;">{{ _("Credit") }} {{ currency }}</th>
+    <th class="r" style="width:11%;">{{ _("Balance") }} {{ currency }}</th>
+  </tr></thead>
+  <tbody>
+    {% for row in data %}
+    <tr>
+      <td>{{ frappe.format(row.posting_date, "Date") }}</td>
+      <td style="font-size:8.5pt;">{{ row.voucher_no }}</td>
+      <td style="font-size:8.5pt;">{{ row.voucher_type or "" }}</td>
+      <td style="font-size:8.5pt;">{{ row.remarks or "" }}</td>
+      <td class="r">{% if row.debit %}{{ frappe.utils.fmt_money(row.debit, currency=currency) }}{% endif %}</td>
+      <td class="r">{% if row.credit %}{{ frappe.utils.fmt_money(row.credit, currency=currency) }}{% endif %}</td>
+      <td class="r">{{ frappe.utils.fmt_money(row.balance, currency=currency) }}</td>
+    </tr>
+    {% endfor %}
+    <tr class="tot-row">
+      <td colspan="4" style="text-align:right;">{{ _("Total") }}</td>
+      <td class="r">{{ frappe.utils.fmt_money(ns.total_debit, currency=currency) }}</td>
+      <td class="r">{{ frappe.utils.fmt_money(ns.total_credit, currency=currency) }}</td>
+      <td class="r">{{ frappe.utils.fmt_money(ns.final_balance, currency=currency) }}</td>
+    </tr>
+  </tbody>
+</table>
+</div>
